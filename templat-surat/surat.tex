@@ -1,0 +1,33 @@
+%% Contoh surat resmi Himatika Itera.
+%% Di portal: unggah berkas .tex ini; tulisan {{NOMOR SURAT}} diganti otomatis dengan nomor.
+\documentclass{himatika-surat}
+
+\begin{document}
+\kopsurat
+
+\nomorsurat{{{NOMOR SURAT}}}
+\lampiran{-}
+\hal{Undangan Rapat}
+\tanggalsurat{19 Desember 2026}
+\identitassurat
+
+\begin{kepada}
+Dosen Pembina Himatika Itera\\
+di Tempat
+\end{kepada}
+
+Dengan hormat,
+
+Sehubungan dengan akan dilaksanakannya rapat koordinasi Himpunan Mahasiswa Matematika
+Institut Teknologi Sumatera, kami mengundang Bapak/Ibu untuk hadir pada:
+
+\begin{tabularx}{\textwidth}{@{\hspace{1cm}}l@{\hspace{2mm}}l@{\hspace{2mm}}X}
+  Hari/Tanggal & : & Sabtu, 26 Desember 2026\\
+  Waktu        & : & 09.00 WIB -- selesai\\
+  Tempat       & : & Gedung Kuliah Umum ITERA\\
+\end{tabularx}
+
+Demikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.
+
+\ttdberdua{Ketua Umum}{Nama Ketua Umum}{12345678}{Sekretaris Umum}{Nama Sekretaris}{87654321}
+\end{document}
