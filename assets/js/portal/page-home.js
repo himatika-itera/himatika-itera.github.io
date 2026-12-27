@@ -18,7 +18,7 @@ bootPortal({ title: 'Beranda', current: 'home', async render(content, { user }) 
   const per = p.periode || {};
   content.replaceChildren(
     h('section', { class: 'hello' }, h('div', null, h('h2', { text: 'Halo, ' + (user.nama || user.email) + '!' }),
-      h('p', { text: 'Periode ' + (per.tahun || '') + (per.kabinet ? ' · ' + per.kabinet : '') + (user.departemen ? ' · ' + user.departemen : '') })), badge(user.perm, 'ok')),
+      h('p', { text: 'Periode ' + (per.tahun || '') + (per.kabinet ? ' · ' + per.kabinet : '') + (user.departemen ? ' · ' + user.departemen : '') })), badge(PERM_LABEL[user.perm] || user.perm, 'ok')),
     h('div', { class: 'cards' }, CARDS.filter((c) => !c.levels || is(...c.levels)).map((c) => {
       const inner = [h('span', { class: 'fcard__icon', 'aria-hidden': 'true', text: c.icon }), h('h3', { text: c.title }), h('p', { text: c.desc }), c.soon ? badge('Segera hadir', 'warn') : null];
       return c.soon ? h('div', { class: 'fcard fcard--soon', 'aria-disabled': 'true' }, inner) : h('a', { class: 'fcard', href: c.href }, inner);
