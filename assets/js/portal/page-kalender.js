@@ -16,6 +16,12 @@ const ymd = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
 const fmt = (s) => { const [y, m, d] = s.split('-').map(Number); return d + ' ' + MONTHS[m - 1].slice(0, 3) + ' ' + y; };
 const range = (it) => (it.tanggal_mulai === it.tanggal_selesai ? fmt(it.tanggal_mulai) : fmt(it.tanggal_mulai) + ' – ' + fmt(it.tanggal_selesai));
 const STATUS = { DISETUJUI: ['Disetujui', 'ok'], PENGAJUAN: ['Menunggu', 'warn'], DITOLAK: ['Ditolak', 'danger'] };
+const MAX_TITIK = 3; // titik warna per tanggal (ditumpuk); selebihnya jadi bulatan berisi jumlah sisa
+// Kode warna di keterangan: {#RGB} atau {#RRGGBB} -> titik kecil di bawah tanggal. Kode tidak ditampilkan di keterangan.
+const WARNA_RE = /\{#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\}/;
+const WARNA_ALL = new RegExp(WARNA_RE.source, 'g');
+export const warnaDari = (desk) => { const m = WARNA_RE.exec(String(desk || '')); return m ? '#' + m[1].toLowerCase() : ''; };
+export const teksDeskripsi = (desk) => String(desk || '').replace(WARNA_ALL, '').replace(/[ \t]+\n/g, '\n').replace(/\s{2,}/g, ' ').trim();
 const todayWib = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
 bootPortal({ title: 'Kalender Program Kerja', current: 'kalender', async render(content, { user }) {
@@ -36,7 +42,7 @@ bootPortal({ title: 'Kalender Program Kerja', current: 'kalender', async render(
       { key: 'judul', label: 'Nama program kerja', type: 'text', required: true, max: 120 },
       isMgr ? (deptOpts.length ? { key: 'departemen', label: 'Departemen', type: 'select', options: deptOpts } : { key: 'departemen', label: 'Departemen', type: 'text', required: true, max: 40 }) : null,
       { key: 'tanggal_mulai', label: 'Tanggal mulai', type: 'date', required: true }, { key: 'tanggal_selesai', label: 'Tanggal selesai', type: 'date', required: true },
-      { key: 'deskripsi', label: 'Keterangan (opsional)', type: 'textarea', max: 1000, rows: 3 }
+      { key: 'deskripsi', label: 'Keterangan (opsional) — tambahkan {#ff0000} untuk warna titik di kalender', type: 'textarea', max: 1000, rows: 3 }
     ].filter(Boolean);
     const form = h('form', { class: 'form-grid form-grid--single', novalidate: true, onsubmit: (e) => e.preventDefault() });
     specs.forEach((s) => { const f = makeField(s); F[s.key] = f; form.append(f.el); f.set(it ? it[s.key] : (s.key.indexOf('tanggal') === 0 ? defaultDate || '' : '')); });
@@ -98,7 +104,7 @@ bootPortal({ title: 'Kalender Program Kerja', current: 'kalender', async render(
   function agendaRow(it, compact) {
     const st = STATUS[it.status] || [it.status, ''];
     return h('li', { class: 'ag' }, h('div', { class: 'ag__date', text: range(it) }),
-      h('div', null, h('h4', { text: it.judul }), h('p', { text: deptLabel(it.departemen) + (it.deskripsi ? ' — ' + it.deskripsi : '') }),
+      h('div', null, h('h4', { text: it.judul }), h('p', { text: deptLabel(it.departemen) + (teksDeskripsi(it.deskripsi) ? ' — ' + teksDeskripsi(it.deskripsi) : '') }),
         it.status === 'DITOLAK' && it.catatan_keputusan ? h('p', { text: 'Alasan penolakan: ' + it.catatan_keputusan }) : null,
         h('div', { style: 'margin-top:.35rem' }, badge(st[0], st[1]), it.diajukan_oleh && !compact ? h('span', { class: 'muted small', text: ' diajukan oleh ' + it.diajukan_oleh }) : null)),
       h('div', { class: 'ag__act' }, compact ? null : actions(it)));
@@ -117,8 +123,15 @@ bootPortal({ title: 'Kalender Program Kerja', current: 'kalender', async render(
       for (let i = 0; i < first; i++) cells.push(h('span', { class: 'cal__d cal__d--off' }));
       for (let d = 1; d <= days; d++) {
         const key = ymd(tahun, m, d), list = dayMap[key] || [], ok = list.some((x) => x.status === 'DISETUJUI'), pend = !ok && list.some((x) => x.status === 'PENGAJUAN');
-        const cls = 'cal__d' + (ok ? ' cal__d--ok' : pend ? ' cal__d--pend' : '') + (list.length > 1 ? ' cal__d--multi' : '') + (key === today ? ' cal__d--today' : '');
-        cells.push(h('button', { type: 'button', class: cls, text: String(d), 'aria-label': d + ' ' + name + ' ' + tahun + (list.length ? ', ' + list.length + ' agenda' : ''), onclick: () => dayDialog(key, list) }));
+        const cls = 'cal__d' + (key === today ? ' cal__d--today' : '');
+        const aktif = list.filter((x) => x.status === 'DISETUJUI' || x.status === 'PENGAJUAN'), sisa = aktif.length - MAX_TITIK;
+        const dots = aktif.slice(0, MAX_TITIK).map((x) => {
+          const dot = h('i', { class: 'cal__dot' + (x.status === 'PENGAJUAN' ? ' cal__dot--pend' : '') }), c = warnaDari(x.deskripsi);
+          if (c) dot.style.setProperty('--dot', c);
+          return dot;
+        });
+        if (sisa > 0) dots.push(h('b', { class: 'cal__more', text: String(sisa), title: sisa + ' agenda lainnya', 'aria-hidden': 'true' }));
+        cells.push(h('button', { type: 'button', class: cls, 'aria-label': d + ' ' + name + ' ' + tahun + (list.length ? ', ' + list.length + ' agenda' : ''), onclick: () => dayDialog(key, list) }, h('span', { class: 'cal__n', text: String(d) }), dots.length ? h('span', { class: 'cal__dots' }, dots) : null));
       }
       return h('section', { class: 'month' + (today.slice(0, 7) === tahun + '-' + pad(m + 1) ? ' is-now' : '') }, h('h3', { text: name }), h('div', { class: 'cal' }, cells));
     });
@@ -137,7 +150,7 @@ bootPortal({ title: 'Kalender Program Kerja', current: 'kalender', async render(
     body.replaceChildren(
       h('div', { class: 'toolbar' }, h('div', { class: 'grow' }, h('h2', { text: 'Periode ' + tahun + (data.periode.kabinet ? ' · ' + data.periode.kabinet : '') }),
         h('p', { class: 'muted small', text: perm() === 'PERM3' ? 'Anda dapat melihat program kerja yang sudah disetujui.' : perm() === 'PERM2' ? 'Klik tanggal untuk mengajukan. Pengajuan diputuskan oleh pengurus inti.' : 'Klik tanggal untuk menambah agenda langsung. ' + (pending ? pending + ' pengajuan menunggu keputusan.' : 'Tidak ada pengajuan tertunda.') })), add),
-      h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:var(--a-accent)' }), 'Disetujui'), h('span', null, h('i', { style: 'border:2px dashed #d99a0b' }), 'Menunggu persetujuan'), h('span', null, h('i', { style: 'outline:2px solid var(--a-nav);outline-offset:-2px' }), 'Hari ini')),
+      h('div', { class: 'legend' }, h('span', null, h('i', { style: 'background:var(--a-accent);width:.6rem;height:.6rem;border-radius:50%;margin-right:.4rem' }), 'Disetujui (warna titik sesuai keterangan)'), h('span', null, h('i', { style: 'border:2px solid #d99a0b;width:.6rem;height:.6rem;border-radius:50%;margin-right:.4rem' }), 'Menunggu persetujuan'), h('span', null, h('i', { style: 'outline:2px solid var(--a-nav);outline-offset:-2px' }), 'Hari ini')),
       h('div', { class: 'months' }, months),
       h('div', { class: 'toolbar', style: 'margin-top:1.5rem' }, h('div', { class: 'grow' }, h('h2', { text: 'Daftar agenda' })), filt), agendaHost);
     drawAgenda();
